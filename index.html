@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a17">
+  <meta name="description" content="Memory 9 Poker, un duel de mémoire et de poker sur le même écran, par Brainy Games Hub.">
+  <title>Memory 9 Poker · Brainy Games Hub</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 16px/1.5 system-ui, sans-serif;
+      --ink: #f5f0e2;
+      --muted: #b7c3b9;
+      --gold: #f3cb79;
+      --mint: #a4e2c6;
+      --pink: #f4aac2;
+      --line: #ffffff21;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: radial-gradient(ellipse at 70% 0%, #243a30 0%, #101a17 56%);
+      min-height: 100svh;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .46; }
+    :focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+    h1, h2, h3, p { margin: 0; }
+    .shell { max-width: 1120px; margin: auto; padding: 28px clamp(14px, 4vw, 44px) 36px; }
+    .masthead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: clamp(20px, 4vw, 44px); }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: .88rem; font-weight: 750; color: var(--ink); text-decoration: none; }
+    .brand:hover { text-decoration: underline; }
+    .brand-mark { display: grid; place-items: center; color: var(--mint); width: 35px; height: 35px; border: 1px solid var(--line); border-radius: 10px; }
+    .mode { color: var(--muted); font-size: .8rem; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.26fr); gap: clamp(14px, 3vw, 32px); align-items: start; }
+    .panel, .table { border: 1px solid var(--line); border-radius: 24px; min-width: 0; }
+    .panel { padding: clamp(18px, 4vw, 32px); background: #192620; }
+    .table {
+      position: relative;
+      min-height: 432px;
+      display: grid;
+      align-content: center;
+      gap: 14px;
+      padding: clamp(14px, 3.5vw, 28px);
+      background: radial-gradient(ellipse at 50% 40%, #315c46, #203e31 72%, #193229);
+      box-shadow: inset 0 0 0 5px #14271f55;
+    }
+    .table::before { content: ''; pointer-events: none; position: absolute; inset: 9px; border: 1px solid #d6e5d125; border-radius: 16px; }
+    h1, h2 { font-family: Georgia, serif; font-weight: 500; letter-spacing: -.045em; line-height: 1.03; }
+    h1 { font-size: clamp(2.6rem, 6.4vw, 5rem); margin: 0 0 12px; }
+    h1 em { color: var(--gold); font-weight: inherit; }
+    h2 { font-size: clamp(1.75rem, 4vw, 2.85rem); overflow-wrap: anywhere; }
+    h3 { font-size: 1rem; }
+    p { color: var(--muted); }
+    form, .phase > * + * { margin-top: 16px; }
+    .names { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .names label, legend { color: var(--muted); font-size: .8rem; font-weight: 700; }
+    .names input { width: 100%; color: var(--ink); background: #121b17; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; margin-top: 4px; }
+    fieldset { border: 0; padding: 0; margin: 15px 0; }
+    legend { margin-bottom: 5px; }
+    .formats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .formats label { position: relative; }
+    .formats input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+    .formats span { display: block; padding: 7px 2px; border: 1px solid var(--line); border-radius: 10px; text-align: center; font-size: .84rem; white-space: nowrap; }
+    .formats input:checked + span { background: #524327; border-color: #b69555; color: #ffe2a5; }
+    .formats input:focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
+    .primary, .secondary {
+      width: 100%; padding: 10px 12px; min-height: 44px; border: 1px solid transparent; border-radius: 10px; font-weight: 750;
+    }
+    .primary { color: #201a0f; background: var(--gold); }
+    .primary:hover:not(:disabled) { background: #ffe0a2; }
+    .secondary { color: var(--ink); background: transparent; border-color: var(--line); }
+    .secondary:hover { background: #ffffff0b; }
+    .matchline { color: var(--muted); font-size: .8rem; font-weight: 700; }
+    .scoreboard { margin: 8px 0 18px; display: grid; gap: 6px; }
+    .scoreline { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); padding: 2px 0 6px; }
+    .player-name { overflow-wrap: anywhere; font-weight: 700; }
+    .p1 { color: var(--mint); }
+    .p2 { color: var(--pink); }
+    .system { color: var(--gold); }
+    progress { width: 100%; height: 9px; accent-color: var(--gold); }
+    .clock { font: 700 2.45rem/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--gold); }
+    .common, .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2vw, 12px); justify-self: center; width: min(100%, 326px); }
+    .table-label { text-align: center; color: #e6eddf; font-size: .8rem; font-weight: 750; }
+    .common { width: min(78%, 228px); }
+    .table section { display: grid; gap: 7px; }
+    .card {
+      position: relative;
+      aspect-ratio: 1.03;
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      background: #fff5df;
+      color: #172a22;
+      border: 2px solid #e6d9bb;
+      border-radius: 9px;
+      padding: 0;
+      box-shadow: 0 3px 4px #07110e3b;
+    }
+    .common .card { aspect-ratio: 1.1; }
+    .card.red { color: #a51d3d; }
+    .card.back {
+      color: #e8ddb9;
+      border-color: #b7a16b;
+      background: repeating-linear-gradient(45deg, #c0b17a0b 0 1px, transparent 1px 5px), repeating-linear-gradient(-45deg, #c0b17a0c 0 1px, transparent 1px 5px), #244034;
+    }
+    .card.back::before { content: ''; position: absolute; inset: 4px; border: 1px solid #bead7366; border-radius: 5px; pointer-events: none; }
+    button.card:hover, button.card[aria-pressed="true"] { background-color: #3a604d; }
+    .card.optimal { border-color: #ab762a; box-shadow: 0 0 0 1px var(--gold); }
+    .face { font: 750 clamp(1.12rem, 5vw, 2rem)/1 Georgia, serif; white-space: nowrap; }
+    .pos { position: absolute; top: 4px; left: 6px; font-size: .6rem; font-weight: 750; line-height: 1; }
+    .back .face { font-family: system-ui, sans-serif; font-size: clamp(1rem, 4.5vw, 1.55rem); }
+    .tokens { display: flex; gap: 2px; position: absolute; bottom: 3px; right: 3px; pointer-events: none; }
+    .token { display: inline-grid; place-items: center; width: clamp(15px, 4vw, 21px); height: clamp(15px, 4vw, 21px); font-size: .6rem; font-weight: 850; border-radius: 50%; border: 1px solid #243b31; color: #17251e; }
+    .token.p1 { background: var(--mint); }
+    .token.p2 { background: var(--pink); }
+    .token.system { background: var(--gold); }
+    .handoff { display: grid; place-items: center; text-align: center; padding: 20px; min-height: 290px; color: var(--muted); }
+    .handoff strong { color: var(--gold); font: 500 2rem Georgia, serif; }
+    .legend { display: flex; gap: 7px 14px; justify-content: center; flex-wrap: wrap; font-size: .76rem; }
+    .legend span { display: inline-flex; gap: 5px; align-items: center; }
+    .results { display: grid; gap: 8px; }
+    .result { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; overflow-wrap: anywhere; }
+    .result strong, .result small { display: block; }
+    .result small { color: var(--muted); }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (max-width: 710px) {
+      .shell { padding-top: 14px; }
+      .layout { grid-template-columns: 1fr; }
+      .panel { border-radius: 16px; }
+      .table { min-height: auto; border-radius: 16px; }
+      .table::before { border-radius: 9px; }
+      .board, .common { width: min(100%, 275px); }
+      .common { width: min(76%, 207px); }
+      .card { aspect-ratio: 1.17; }
+      .layout:has(#pick:not([hidden])) .table { order: 0; }
+      .layout:has(#pick:not([hidden])) #match { order: 1; }
+      #pick > p { margin-top: 5px; }
+      .handoff { min-height: 120px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <a class="brand" href="https://seb16120.github.io/Brain-Games-Hub/"><span class="brand-mark" aria-hidden="true">♠</span> Brainy Games Hub</a>
+      <div class="mode">Duel local · 2 joueurs</div>
+    </header>
+    <main class="layout">
+      <section id="setup" class="panel">
+        <h1>Memory 9 <em>Poker</em></h1>
+        <p>Mémorisez 9 cartes en 60 secondes. Choisissez-en 2 pour former la meilleure main avec les 3 cartes communes. À main égale, le plus rapide gagne.</p>
+        <form id="setup-form">
+          <div class="names">
+            <label>Joueur 1 <input id="name-1" maxlength="24" placeholder="Joueur 1" autocomplete="off"></label>
+            <label>Joueur 2 <input id="name-2" maxlength="24" placeholder="Joueur 2" autocomplete="off"></label>
+          </div>
+          <fieldset>
+            <legend>Format du match</legend>
+            <div class="formats">
+              <label><input type="radio" name="format" value="3" checked><span>FT3 / BO5</span></label>
+              <label><input type="radio" name="format" value="5"><span>FT5 / BO9</span></label>
+              <label><input type="radio" name="format" value="7"><span>FT7 / BO13</span></label>
+            </div>
+          </fieldset>
+          <button type="submit" class="primary">Commencer la mémorisation</button>
+        </form>
+      </section>
+      <section id="match" class="panel" hidden>
+        <div id="matchline" class="matchline"></div>
+        <div id="scoreboard" class="scoreboard" aria-label="Scores"></div>
+        <div id="memory" class="phase" hidden>
+          <h2 tabindex="-1">Mémorisez les cartes</h2>
+          <p>Les deux joueurs observent la grille. Les cartes seront retournées à la fin du compte à rebours.</p>
+          <div id="memory-clock" class="clock" role="timer"></div>
+          <progress id="memory-progress" max="60" aria-label="Temps de mémorisation restant"></progress>
+        </div>
+        <div id="handoff" class="phase" hidden>
+          <h2 id="handoff-title" tabindex="-1"></h2>
+          <p id="handoff-copy"></p>
+          <button id="open-turn" class="primary">Ouvrir mon tour</button>
+        </div>
+        <div id="pick" class="phase" hidden>
+          <h2 id="pick-title" tabindex="-1"></h2>
+          <p id="pick-count" aria-live="polite"></p>
+          <button id="confirm-pick" class="primary" disabled>Valider mes jetons</button>
+        </div>
+        <div id="result" class="phase" hidden>
+          <h2 id="result-title" tabindex="-1"></h2>
+          <p id="result-reason"></p>
+          <div id="results" class="results"></div>
+          <button id="next-round" class="primary"></button>
+        </div>
+      </section>
+      <section class="table" aria-label="Table de jeu">
+        <div id="table-handoff" class="handoff" hidden><strong aria-hidden="true">♠</strong><span>Cartes masquées</span></div>
+        <section id="common-area" hidden aria-labelledby="common-label">
+          <h3 id="common-label" class="table-label">Cartes communes</h3>
+          <div id="common" class="common"></div>
+        </section>
+        <section id="board-area" aria-labelledby="board-label">
+          <h3 id="board-label" class="table-label">Grille de 9 cartes</h3>
+          <div id="board" class="board"></div>
+        </section>
+        <div id="legend" class="legend" hidden></div>
+      </section>
+    </main>
+  </div>
+  <script type="module">
+    const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'V', 'D', 'R', 'A'];
+    const rankNames = { V: 'Valet', D: 'Dame', R: 'Roi', A: 'As' };
+    const suits = [['♠', 'pique'], ['♥', 'cœur'], ['♦', 'carreau'], ['♣', 'trèfle']];
+    const handNames = ['Carte haute', 'Paire', 'Deux paires', 'Brelan', 'Quinte', 'Couleur', 'Full', 'Carré', 'Quinte flush', 'Quinte flush royale'];
+    const deck = suits.flatMap(([symbol, suit]) => ranks.map((mark, index) => ({ symbol, suit, mark, rank: index + 2 })));
+    const memorySeconds = 60;
+
+    function deal() {
+      const shuffled = deck.slice();
+      for (let index = shuffled.length - 1; index > 0; index--) {
+        const other = Math.floor(Math.random() * (index + 1));
+        [shuffled[index], shuffled[other]] = [shuffled[other], shuffled[index]];
+      }
+      return { board: shuffled.slice(0, 9), common: shuffled.slice(9, 12) };
+    }
+
+    function evaluate(cards) {
+      const values = cards.map(card => card.rank).sort((a, b) => b - a);
+      const counts = new Map();
+      for (const rank of values) counts.set(rank, (counts.get(rank) ?? 0) + 1);
+      const groups = [...counts].sort(([rankA, countA], [rankB, countB]) => countB - countA || rankB - rankA);
+      const orderedRanks = groups.map(([rank]) => rank);
+      const [top, next] = groups;
+      const flush = cards.every(card => card.suit === cards[0].suit);
+      let straight = 0;
+      if (counts.size === 5) {
+        if (values[0] - values[4] === 4) straight = values[0];
+        if (values.join() === '14,5,4,3,2') straight = 5;
+      }
+      if (flush && straight) return straight === 14 ? [9] : [8, straight];
+      if (top[1] === 4) return [7, ...orderedRanks];
+      if (top[1] === 3 && next[1] === 2) return [6, ...orderedRanks];
+      if (flush) return [5, ...values];
+      if (straight) return [4, straight];
+      if (top[1] === 3) return [3, ...orderedRanks];
+      if (top[1] === 2 && next[1] === 2) return [2, ...orderedRanks];
+      if (top[1] === 2) return [1, ...orderedRanks];
+      return [0, ...values];
+    }
+
+    function compare(a, b) {
+      for (let index = 0; index < Math.max(a.length, b.length); index++) {
+        const difference = (a[index] ?? 0) - (b[index] ?? 0);
+        if (difference) return Math.sign(difference);
+      }
+      return 0;
+    }
+
+    function makeHand(round, positions) {
+      const cards = [...round.common, ...positions.map(index => round.board[index])];
+      return { positions, cards, rank: evaluate(cards) };
+    }
+
+    function findBest(round) {
+      let best = null;
+      let equivalent = 0;
+      for (let first = 0; first < round.board.length - 1; first++) {
+        for (let second = first + 1; second < round.board.length; second++) {
+          const hand = makeHand(round, [first, second]);
+          const superiority = best ? compare(hand.rank, best.rank) : 1;
+          if (superiority > 0) {
+            best = hand;
+            equivalent = 1;
+          } else if (superiority === 0) {
+            equivalent++;
+          }
+        }
+      }
+      return { ...best, equivalent };
+    }
+
+    const $ = id => document.getElementById(id);
+    const seconds = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+    const timeLabel = ms => `${seconds.format(ms / 1000)} s`;
+    const phases = ['memory', 'handoff', 'pick', 'result'];
+    let match = null;
+    let phase = 'setup';
+    let memoryTicker;
+
+    function element(tag, text, className) {
+      const node = document.createElement(tag);
+      if (text) node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    }
+
+    function cardLabel(card) {
+      return `${rankNames[card.mark] ?? card.mark} de ${card.suit}`;
+    }
+
+    function cardNode({ face, position, selectable, markers = [] }) {
+      const card = element(selectable ? 'button' : 'div', '', 'card');
+      card.classList.toggle('back', !face);
+      card.classList.toggle('red', face?.symbol === '♥' || face?.symbol === '♦');
+      card.classList.toggle('optimal', markers.includes('system'));
+      const label = position === undefined ? cardLabel(face) : `Carte ${position + 1}${face ? `, ${cardLabel(face)}` : ''}`;
+      if (selectable) {
+        card.type = 'button';
+        card.setAttribute('aria-pressed', String(markers.length > 0));
+        card.addEventListener('click', () => togglePosition(position));
+      } else {
+        card.setAttribute('role', 'img');
+      }
+      const owners = selectable ? [] : markers.map(markerLabel);
+      card.setAttribute('aria-label', [label, ...owners].join(', '));
+      if (position !== undefined && face) card.append(element('span', String(position + 1), 'pos'));
+      card.append(element('span', face ? `${face.mark}${face.symbol}` : String(position + 1), 'face'));
+      card.append(element('span', '', 'tokens'));
+      paintTokens(card, markers);
+      return card;
+    }
+
+    function markerLabel(marker) {
+      if (marker === 'system') return 'Meilleure main possible';
+      const index = marker === 'p1' ? 0 : 1;
+      return `${match.players[index].name} (J${index + 1})`;
+    }
+
+    function token(marker) {
+      const node = element('span', { p1: '1', p2: '2', system: '★' }[marker], `token ${marker}`);
+      node.setAttribute('aria-hidden', 'true');
+      return node;
+    }
+
+    function paintTokens(card, markers) {
+      card.querySelector('.tokens').replaceChildren(...markers.map(token));
+    }
+
+    function renderTable() {
+      const round = match?.round;
+      const handoff = phase === 'handoff';
+      const selectable = phase === 'pick';
+      const showCommon = selectable || phase === 'result';
+      $('table-handoff').hidden = !handoff;
+      $('common-area').hidden = !showCommon;
+      $('board-area').hidden = handoff;
+      $('legend').hidden = phase !== 'result';
+      $('common').replaceChildren(...(showCommon ? round.common.map(face => cardNode({ face })) : []));
+      const board = handoff ? [] : (round?.board ?? Array(9).fill(null));
+      $('board').replaceChildren(...board.map((face, position) => {
+        const markers = [];
+        if (phase === 'result') {
+          round.plays.forEach((play, index) => {
+            if (play.positions.includes(position)) markers.push(`p${index + 1}`);
+          });
+          if (round.best.positions.includes(position)) markers.push('system');
+        }
+        const showFace = phase === 'memory' || phase === 'result';
+        return cardNode({ face: showFace ? face : null, position, selectable, markers });
+      }));
+      if (phase === 'result') {
+        $('legend').replaceChildren(...['p1', 'p2', 'system'].map(marker => {
+          const item = element('span');
+          item.append(token(marker), document.createTextNode(markerLabel(marker)));
+          return item;
+        }));
+      }
+    }
+
+    function enter(next) {
+      phase = next;
+      $('setup').hidden = next !== 'setup';
+      $('match').hidden = next === 'setup';
+      for (const name of phases) $(name).hidden = next !== name;
+      renderTable();
+      const heading = $(next).querySelector('h2');
+      if (heading) heading.focus({ preventScroll: true });
+    }
+
+    function renderScore() {
+      $('matchline').textContent = `FT${match.target} / BO${2 * match.target - 1} · Manche ${match.number}`;
+      $('scoreboard').replaceChildren(...match.players.map((player, index) => {
+        const row = element('div', '', 'scoreline');
+        row.append(element('span', `${player.name} (J${index + 1})`, `player-name p${index + 1}`), element('strong', String(player.score)));
+        return row;
+      }));
+    }
+
+    function newRound(replay = false) {
+      if (!replay) match.number++;
+      match.round = { ...deal(), turn: 0, selected: [], plays: [] };
+      renderScore();
+      const deadline = performance.now() + memorySeconds * 1000;
+      enter('memory');
+      function updateCountdown() {
+        const remaining = Math.max(0, deadline - performance.now());
+        $('memory-clock').textContent = `${Math.ceil(remaining / 1000)} s`;
+        $('memory-progress').value = remaining / 1000;
+        if (remaining === 0) {
+          clearInterval(memoryTicker);
+          showHandoff();
+        }
+      }
+      memoryTicker = setInterval(updateCountdown, 100);
+      updateCountdown();
+    }
+
+    function showHandoff() {
+      const index = match.round.turn;
+      $('handoff-title').textContent = `Au tour de ${match.players[index].name}`;
+      $('handoff-copy').textContent = `Passez l’écran à J${index + 1}. L’autre joueur détourne le regard. Le chronomètre démarre à l’ouverture du tour.`;
+      enter('handoff');
+      $('open-turn').scrollIntoView({ block: 'nearest' });
+    }
+
+    function updateSelection() {
+      const { turn, selected } = match.round;
+      [...$('board').children].forEach((card, index) => {
+        const chosen = selected.includes(index);
+        card.setAttribute('aria-pressed', String(chosen));
+        paintTokens(card, chosen ? [`p${turn + 1}`] : []);
+      });
+      $('pick-count').textContent = `${selected.length} / 2 jetons placés`;
+      $('confirm-pick').disabled = selected.length !== 2;
+    }
+
+    function togglePosition(position) {
+      if (phase !== 'pick') return;
+      const round = match.round;
+      if (round.selected.includes(position)) {
+        round.selected = round.selected.filter(index => index !== position);
+      } else {
+        if (round.selected.length === 2) return;
+        round.selected.push(position);
+      }
+      updateSelection();
+    }
+
+    function renderResultCard(title, hand, details, className) {
+      const item = element('div', '', 'result');
+      const cards = hand.cards.map(card => `${card.mark}${card.symbol}`).join(' · ');
+      item.append(element('strong', title, className), element('div', `${handNames[hand.rank[0]]} · ${cards}`), element('small', details));
+      return item;
+    }
+
+    function showResult() {
+      const { round, players } = match;
+      const [first, second] = round.plays;
+      const rankDifference = compare(first.rank, second.rank);
+      const difference = rankDifference || Math.sign(second.ms - first.ms);
+      const winner = difference ? players[difference > 0 ? 0 : 1] : null;
+      if (winner) winner.score++;
+      round.replay = !winner;
+      renderScore();
+      round.best = findBest(round);
+      const finished = winner?.score === match.target;
+      $('result-title').textContent = winner ? `${winner.name} gagne ${finished ? 'le match' : 'la manche'}` : 'Manche nulle';
+      $('result-reason').textContent = rankDifference ? 'La meilleure main de poker l’emporte.' : winner ? 'Mains égales. La validation la plus rapide départage la manche.' : 'Mains et temps égaux à la milliseconde. La manche est rejouée.';
+      const results = round.plays.map((play, index) => {
+        const player = players[index];
+        const average = Math.round(player.times.reduce((sum, ms) => sum + ms, 0) / player.times.length);
+        const details = finished ? `${timeLabel(play.ms)} · Moyenne du match ${timeLabel(average)}` : timeLabel(play.ms);
+        return renderResultCard(markerLabel(`p${index + 1}`), play, details, `p${index + 1}`);
+      });
+      const bestDetails = round.best.equivalent > 1 ? `${round.best.equivalent} choix de deux cartes à égalité pour cette main.` : 'Un seul choix de deux cartes donne cette main.';
+      results.push(renderResultCard('Meilleure main possible', round.best, bestDetails, 'system'));
+      $('results').replaceChildren(...results);
+      $('next-round').textContent = finished ? 'Nouveau match' : winner ? 'Manche suivante' : 'Rejouer la manche';
+      $('next-round').dataset.finished = String(finished);
+      enter('result');
+      $('result-title').scrollIntoView({ block: 'nearest' });
+    }
+
+    $('setup-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const target = Number(new FormData(event.currentTarget).get('format'));
+      match = { target, number: 0, players: [1, 2].map(number => ({ name: $(`name-${number}`).value.trim() || `Joueur ${number}`, score: 0, times: [] })) };
+      newRound();
+    });
+
+    $('open-turn').addEventListener('click', () => {
+      if (phase !== 'handoff') return;
+      const { round, players } = match;
+      $('pick-title').textContent = `${players[round.turn].name} · Place tes jetons`;
+      enter('pick');
+      updateSelection();
+      $('common-label').scrollIntoView({ block: 'nearest' });
+      round.started = performance.now();
+    });
+
+    $('confirm-pick').addEventListener('click', () => {
+      if (phase !== 'pick' || match.round.selected.length !== 2) return;
+      const { round, players } = match;
+      const ms = Math.round(performance.now() - round.started);
+      round.plays.push({ ...makeHand(round, round.selected.slice()), ms });
+      players[round.turn].times.push(ms);
+      round.selected = [];
+      if (round.turn === 1) {
+        showResult();
+      } else {
+        round.turn++;
+        showHandoff();
+      }
+    });
+
+    $('next-round').addEventListener('click', () => {
+      if (phase !== 'result') return;
+      if ($('next-round').dataset.finished === 'true') {
+        match = null;
+        enter('setup');
+        $('name-1').focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      } else {
+        newRound(match.round.replay);
+        window.scrollTo(0, 0);
+      }
+    });
+
+    renderTable();
+  </script>
+</body>
+</html>
