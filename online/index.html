@@ -46,6 +46,12 @@
           <p id="phase-description"></p>
           <p id="disconnect" role="status" hidden></p>
           <div id="invitations" hidden>
+            <dl class="room-settings" aria-label="Réglages du match">
+              <div><dt>Grille</dt><dd id="room-grid"></dd></div>
+              <div><dt>Format</dt><dd id="room-target"></dd></div>
+              <div><dt>Mémorisation</dt><dd id="room-memory"></dd></div>
+              <div><dt>Placement</dt><dd id="room-placement"></dd></div>
+            </dl>
             <div class="actions">
               <button id="copy-code" class="secondary" type="button">Copier le code</button>
               <button id="copy-link" class="secondary" type="button">Copier le lien</button>
@@ -58,7 +64,24 @@
           <button id="ready" type="button" hidden>Je suis prêt</button>
           <button id="confirm" type="button" hidden>Valider mes jetons</button>
           <div id="hands" hidden></div>
-          <button id="another" type="button" hidden>Retour au menu Online</button>
+          <section id="match-summary" aria-labelledby="match-summary-title" hidden>
+            <h3 id="match-summary-title">Bilan du match</h3>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Statistiques par joueur">
+              <table class="match-stats">
+                <thead><tr><th scope="col">Statistique</th><th id="stats-first" scope="col"></th><th id="stats-second" scope="col"></th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Score final</th><td id="score-first"></td><td id="score-second"></td></tr>
+                  <tr><th scope="row">Victoires au temps</th><td id="time-first"></td><td id="time-second"></td></tr>
+                  <tr><th scope="row">Meilleures mains possibles</th><td id="best-first"></td><td id="best-second"></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <p id="rematch-status" role="status" hidden></p>
+          <div class="actions" id="after-match" hidden>
+            <button id="rematch" type="button" hidden>Revanche</button>
+            <button id="another" class="secondary" type="button">Retour au menu Online</button>
+          </div>
         </section>
         <section id="table" class="panel table" aria-label="Table de jeu" hidden>
           <div id="clock" role="timer" aria-label="Temps restant"></div>
