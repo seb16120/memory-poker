@@ -19,6 +19,8 @@ let draftsPending = 0;
 let queue = Promise.resolve();
 let polling = false;
 let confirming = false;
+let requestingRematch = false;
+let lastFinishedPoll = 0;
 let boardKey = '';
 let playersKey = '';
 let handsKey = '';
@@ -189,6 +191,39 @@ function resultDetails() {
   }));
 }
 
+function renderLobbySettings() {
+  const side = Math.sqrt(state.grid);
+  label('room-grid', side + ' × ' + side + ' · ' + state.grid + ' cartes');
+  label('room-target', 'FT' + state.target + ' / BO' + (state.target * 2 - 1));
+  label('room-memory', state.memorySeconds + ' s');
+  label('room-placement', state.placementSeconds ? state.placementSeconds + ' s' : '∞ Illimité');
+}
+
+function renderMatchEnd() {
+  const finished = state.phase === 'finished';
+  const completed = finished && state.winner != null && Boolean(state.names[1]);
+  show('after-match', finished);
+  show('match-summary', completed);
+  show('rematch', completed && state.matchVersion != null && !state.rematchClosed);
+  if (!completed) {
+    show('rematch-status', false);
+    return;
+  }
+  for (const [index, side] of ['first', 'second'].entries()) {
+    label('stats-' + side, state.names[index]);
+    label('score-' + side, String(state.scores[index]));
+    label('time-' + side, String(state.timeWins?.[index] ?? 0));
+    label('best-' + side, String(state.bestHands?.[index] ?? 0));
+  }
+  const own = state.seat - 1;
+  const accepted = Boolean(state.rematch?.[own]);
+  const invited = Boolean(state.rematch?.[1 - own]);
+  $('rematch').disabled = accepted || requestingRematch;
+  label('rematch', accepted ? 'Revanche acceptée' : 'Revanche');
+  show('rematch-status', accepted || invited);
+  label('rematch-status', accepted ? 'En attente de l’autre joueur.' : 'Ton adversaire propose une revanche.');
+}
+
 function serverTime() { return performance.now() + offset; }
 function msUntil(time, now) { return time ? Date.parse(time) - now : Infinity; }
 function secondsLeft(ms) { return Math.max(0, Math.ceil(ms / 1000)) + ' s'; }
@@ -237,12 +272,12 @@ function render() {
   label('phase-description', description ?? '');
   label('room-label', 'Salon ' + state.code + (state.roundNumber ? ' · Manche ' + state.roundNumber : ''));
   show('invitations', phase === 'lobby');
+  if (phase === 'lobby') renderLobbySettings();
   show('ready', phase === 'lobby' || phase === 'reveal');
   $('ready').disabled = Boolean(state.ready[own]);
   label('ready', phase === 'reveal' ? 'Prêt pour la suite' : 'Je suis prêt');
   show('confirm', phase === 'pick' && !state.locks[own]);
   $('confirm').disabled = picks.length !== 2 || locked;
-  show('another', phase === 'finished');
   show('leave', phase !== 'finished');
   label('leave', gameStarted.has(state.phase) ? 'Abandonner le match' : 'Quitter le salon');
   label('clock', phase === 'preparing' ? secondsLeft(msUntil(state.startsAt, now))
@@ -255,6 +290,7 @@ function render() {
   playerLines();
   renderTable(phase, locked);
   resultDetails();
+  renderMatchEnd();
 }
 
 function accept(next) {
@@ -302,7 +338,13 @@ function change(action, data = {}) {
 }
 
 async function poll(initialId = null) {
-  if (polling || state?.phase === 'finished' || (!state && !initialId)) return;
+  if (polling || (!state && !initialId)) return;
+  if (state?.phase === 'finished') {
+    if (state.winner == null || state.matchVersion == null || state.rematchClosed) return;
+    const now = performance.now();
+    if (now - lastFinishedPoll < 2500) return;
+    lastFinishedPoll = now;
+  }
   const id = state?.id ?? initialId;
   polling = true;
   try {
@@ -337,7 +379,16 @@ for (const name of ['create', 'join']) {
   });
 }
 
-$('ready').addEventListener('click', () => void change('ready'));
+$('ready').addEventListener('click', () => void change('ready', { round: state.roundVersion }));
+$('rematch').addEventListener('click', () => {
+  if (state?.phase !== 'finished' || requestingRematch || state.rematchClosed || state.rematch?.[state.seat - 1]) return;
+  requestingRematch = true;
+  render();
+  change('rematch', { match: state.matchVersion }).finally(() => {
+    requestingRematch = false;
+    render();
+  });
+});
 $('board').addEventListener('click', event => {
   const card = event.target.closest('button[data-slot]');
   if (!card || state?.phase !== 'pick' || confirming || state.locks[state.seat - 1]
@@ -370,7 +421,14 @@ $('leave').addEventListener('click', () => {
   const id = state.id;
   enqueue(async () => { await rpc('leave', { id }); resetRoom(); }).catch(error => label('notice', friendly(error)));
 });
-$('another').addEventListener('click', resetRoom);
+$('another').addEventListener('click', () => {
+  if (!state) return;
+  const { id, matchVersion } = state;
+  enqueue(async () => {
+    await rpc('leave', { id, match: matchVersion });
+    resetRoom();
+  }).catch(error => label('notice', friendly(error)));
+});
 
 function inviteLink() {
   const url = new URL(location.pathname, location.origin);
