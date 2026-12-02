@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a17">
-  <meta name="description" content="Memory 9 Poker, un duel de mémoire et de poker sur le même écran, par Brainy Games Hub.">
-  <title>Memory 9 Poker · Brainy Games Hub</title>
+  <meta name="description" content="Memory Poker, un duel de mémoire et de poker sur le même écran, avec 9 ou 16 cartes.">
+  <title>Memory Poker · Brainy Games Hub</title>
   <style>
     :root {
       color-scheme: dark;
@@ -63,6 +63,7 @@
     fieldset { border: 0; padding: 0; margin: 15px 0; }
     legend { margin-bottom: 5px; }
     .formats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .formats.grid-options { grid-template-columns: repeat(2, 1fr); }
     .formats label { position: relative; }
     .formats input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
     .formats span { display: block; padding: 7px 2px; border: 1px solid var(--line); border-radius: 10px; text-align: center; font-size: .84rem; white-space: nowrap; }
@@ -85,6 +86,7 @@
     progress { width: 100%; height: 9px; accent-color: var(--gold); }
     .clock { font: 700 2.45rem/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--gold); }
     .common, .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2vw, 12px); justify-self: center; width: min(100%, 326px); }
+    .board[data-side="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 400px); }
     .table-label { text-align: center; color: #e6eddf; font-size: .8rem; font-weight: 750; }
     .common { width: min(78%, 228px); }
     .table section { display: grid; gap: 7px; }
@@ -135,6 +137,7 @@
       .table { min-height: auto; border-radius: 16px; }
       .table::before { border-radius: 9px; }
       .board, .common { width: min(100%, 275px); }
+      .board[data-side="4"] { width: min(100%, 316px); }
       .common { width: min(76%, 207px); }
       .card { aspect-ratio: 1.17; }
       .layout:has(#pick:not([hidden])) .table { order: 0; }
@@ -152,13 +155,20 @@
     </header>
     <main class="layout">
       <section id="setup" class="panel">
-        <h1>Memory 9 <em>Poker</em></h1>
-        <p>Mémorisez 9 cartes en 60 secondes. Choisissez-en 2 pour former la meilleure main avec les 3 cartes communes. À main égale, le plus rapide gagne.</p>
+        <h1>Memory <em>Poker</em></h1>
+        <p>Mémorisez 9 ou 16 cartes en 60 secondes. Choisissez-en 2 pour former la meilleure main avec les 3 cartes communes. À main égale, le plus rapide gagne.</p>
         <form id="setup-form">
           <div class="names">
             <label>Joueur 1 <input id="name-1" maxlength="24" placeholder="Joueur 1" autocomplete="off"></label>
             <label>Joueur 2 <input id="name-2" maxlength="24" placeholder="Joueur 2" autocomplete="off"></label>
           </div>
+          <fieldset>
+            <legend>Grille de jeu</legend>
+            <div class="formats grid-options">
+              <label><input type="radio" name="grid" value="3"><span>9 cartes · 3 × 3</span></label>
+              <label><input type="radio" name="grid" value="4" checked><span>16 cartes · 4 × 4</span></label>
+            </div>
+          </fieldset>
           <fieldset>
             <legend>Format du match</legend>
             <div class="formats">
@@ -203,7 +213,7 @@
           <div id="common" class="common"></div>
         </section>
         <section id="board-area" aria-labelledby="board-label">
-          <h3 id="board-label" class="table-label">Grille de 9 cartes</h3>
+          <h3 id="board-label" class="table-label">Grille de 16 cartes</h3>
           <div id="board" class="board"></div>
         </section>
         <div id="legend" class="legend" hidden></div>
@@ -218,13 +228,13 @@
     const deck = suits.flatMap(([symbol, suit]) => ranks.map((mark, index) => ({ symbol, suit, mark, rank: index + 2 })));
     const memorySeconds = 60;
 
-    function deal() {
+    function deal(cardCount) {
       const shuffled = deck.slice();
       for (let index = shuffled.length - 1; index > 0; index--) {
         const other = Math.floor(Math.random() * (index + 1));
         [shuffled[index], shuffled[other]] = [shuffled[other], shuffled[index]];
       }
-      return { board: shuffled.slice(0, 9), common: shuffled.slice(9, 12) };
+      return { board: shuffled.slice(0, cardCount), common: shuffled.slice(cardCount, cardCount + 3) };
     }
 
     function evaluate(cards) {
@@ -283,6 +293,7 @@
     }
 
     const $ = id => document.getElementById(id);
+    const selectedGridSide = () => Number($('setup-form').elements.grid.value);
     const seconds = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
     const timeLabel = ms => `${seconds.format(ms / 1000)} s`;
     const phases = ['memory', 'handoff', 'pick', 'result'];
@@ -341,6 +352,8 @@
 
     function renderTable() {
       const round = match?.round;
+      const side = match?.side ?? selectedGridSide();
+      const cardCount = side * side;
       const handoff = phase === 'handoff';
       const selectable = phase === 'pick';
       const showCommon = selectable || phase === 'result';
@@ -349,7 +362,9 @@
       $('board-area').hidden = handoff;
       $('legend').hidden = phase !== 'result';
       $('common').replaceChildren(...(showCommon ? round.common.map(face => cardNode({ face })) : []));
-      const board = handoff ? [] : (round?.board ?? Array(9).fill(null));
+      $('board-label').textContent = `Grille de ${cardCount} cartes`;
+      $('board').dataset.side = String(side);
+      const board = handoff ? [] : (round?.board ?? Array(cardCount).fill(null));
       $('board').replaceChildren(...board.map((face, position) => {
         const markers = [];
         if (phase === 'result') {
@@ -381,7 +396,7 @@
     }
 
     function renderScore() {
-      $('matchline').textContent = `FT${match.target} / BO${2 * match.target - 1} · Manche ${match.number}`;
+      $('matchline').textContent = `FT${match.target} / BO${2 * match.target - 1} · ${match.side} × ${match.side} · Manche ${match.number}`;
       $('scoreboard').replaceChildren(...match.players.map((player, index) => {
         const row = element('div', '', 'scoreline');
         row.append(element('span', `${player.name} (J${index + 1})`, `player-name p${index + 1}`), element('strong', String(player.score)));
@@ -391,7 +406,7 @@
 
     function newRound(replay = false) {
       if (!replay) match.number++;
-      match.round = { ...deal(), turn: 0, selected: [], plays: [] };
+      match.round = { ...deal(match.side * match.side), turn: 0, selected: [], plays: [] };
       renderScore();
       const deadline = performance.now() + memorySeconds * 1000;
       enter('memory');
@@ -474,10 +489,16 @@
       $('result-title').scrollIntoView({ block: 'nearest' });
     }
 
+    $('setup-form').addEventListener('change', event => {
+      if (event.target.name === 'grid') renderTable();
+    });
+
     $('setup-form').addEventListener('submit', event => {
       event.preventDefault();
       const target = Number(new FormData(event.currentTarget).get('format'));
-      match = { target, number: 0, players: [1, 2].map(number => ({ name: $(`name-${number}`).value.trim() || `Joueur ${number}`, score: 0, times: [] })) };
+      const side = selectedGridSide();
+      const players = [1, 2].map(number => ({ name: $(`name-${number}`).value.trim() || `Joueur ${number}`, score: 0, times: [] }));
+      match = { target, side, number: 0, players };
       newRound();
     });
 
