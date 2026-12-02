@@ -316,14 +316,20 @@ function render() {
   $('confirm').disabled = picks.length !== 2 || locked || reconnecting;
   show('leave', phase !== 'finished');
   $('leave').disabled = reconnecting;
+  $('confirm-leave').disabled = reconnecting;
   label('leave', gameStarted.has(state.phase) ? 'Abandonner le match' : 'Quitter le salon');
   label('clock', phase === 'preparing' ? secondsLeft(msUntil(state.startsAt, now))
     : phase === 'memory' || (phase === 'pick' && !locked) ? (Number.isFinite(remaining) ? secondsLeft(remaining) : '∞ Illimité') : '');
   const missing = state.opponentMissingSince && gameStarted.has(state.phase);
   const reconnectUntil = Date.parse(state.opponentMissingSince) + 60000;
   show('disconnect', Boolean(missing));
-  if (missing) label('disconnect', 'Adversaire déconnecté' + (state.placementSeconds === 0
-    ? ' · délai de retour ' + secondsLeft(reconnectUntil - now) : ' · le chronomètre continue.'));
+  if (missing) {
+    const timerRunning = ['memory', 'pick'].includes(state.phase) && !['preparing', 'transition', 'resolving'].includes(phase);
+    let detail = '';
+    if (state.placementSeconds === 0) detail = ' · délai de retour ' + secondsLeft(reconnectUntil - now);
+    else if (timerRunning) detail = ' · le chronomètre continue';
+    label('disconnect', 'Adversaire déconnecté' + detail + '.');
+  }
   playerLines();
   renderTable(phase, locked);
   resultDetails();
@@ -467,16 +473,27 @@ $('confirm').addEventListener('click', () => {
     render();
   });
 });
-$('leave').addEventListener('click', () => {
+function leaveRoom(playing) {
   if (!state || reconnecting) return;
-  const playing = gameStarted.has(state.phase);
-  if (playing && !window.confirm('Abandonner le match ?')) return;
   const { id, matchVersion } = state;
   enqueue(async () => {
     const next = await rpc('leave', { id, match: matchVersion });
     if (playing) accept(next);
     else resetRoom();
   }).catch(handleRoomError);
+}
+const leaveDialog = $('leave-confirmation');
+$('leave').addEventListener('click', () => {
+  if (!state || reconnecting) return;
+  if (gameStarted.has(state.phase)) {
+    leaveDialog.returnValue = '';
+    leaveDialog.showModal();
+  } else {
+    leaveRoom(false);
+  }
+});
+leaveDialog.addEventListener('close', () => {
+  if (leaveDialog.returnValue === 'abandon' && gameStarted.has(state?.phase)) leaveRoom(true);
 });
 $('another').addEventListener('click', () => {
   if (!state || reconnecting) return;

@@ -94,6 +94,16 @@
       </div>
     </section>
     <p id="notice" role="status" aria-live="polite"></p>
+    <dialog id="leave-confirmation" aria-labelledby="leave-confirmation-title">
+      <form method="dialog">
+        <h2 id="leave-confirmation-title">Abandonner le match ?</h2>
+        <p>Ton adversaire remportera le match.</p>
+        <div class="actions">
+          <button type="submit" class="secondary" value="cancel" autofocus>Annuler</button>
+          <button type="submit" id="confirm-leave" value="abandon">Confirmer l’abandon</button>
+        </div>
+      </form>
+    </dialog>
   </main>
 </body>
 </html>

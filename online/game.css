@@ -60,6 +60,9 @@ button.secondary { background: transparent; border-color: var(--line); color: in
 #legend { text-align: center; margin-bottom: 0; color: #f5f0e2; }
 #disconnect { color: #ffcd91; }
 .connection-status { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #1b2b23; color: var(--gold); }
+#leave-confirmation { width: min(100% - 32px, 430px); padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: #1b2b23; color: inherit; }
+#leave-confirmation::backdrop { background: #09100cc7; }
+#leave-confirmation button { margin-top: 0; }
 #hands { font-size: .92rem; }
 #hands p { margin: 8px 0; }
 @media (max-width: 690px) {
