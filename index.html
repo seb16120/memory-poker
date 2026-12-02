@@ -34,8 +34,10 @@
     .masthead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: clamp(20px, 4vw, 44px); }
     .brand { display: flex; align-items: center; gap: 10px; font-size: .88rem; font-weight: 750; color: var(--ink); text-decoration: none; }
     .brand:hover { text-decoration: underline; }
+    .modes { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 12px; }
+    .modes a { padding: 7px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: .88rem; font-weight: 700; }
+    .modes [aria-current] { background: var(--gold); color: #201a0f; }
     .brand-mark { display: grid; place-items: center; color: var(--mint); width: 35px; height: 35px; border: 1px solid var(--line); border-radius: 10px; }
-    .mode { color: var(--muted); font-size: .8rem; }
     .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.26fr); gap: clamp(14px, 3vw, 32px); align-items: start; }
     .panel, .table { border: 1px solid var(--line); border-radius: 24px; min-width: 0; }
     .panel { padding: clamp(18px, 4vw, 32px); background: #192620; }
@@ -153,7 +155,7 @@
   <div class="shell">
     <header class="masthead">
       <a class="brand" href="https://seb16120.github.io/Brain-Games-Hub/"><span class="brand-mark" aria-hidden="true">♠</span> Brainy Games Hub</a>
-      <div class="mode">Duel local · 2 joueurs</div>
+      <nav class="modes" aria-label="Mode de jeu"><a href="./" aria-current="page">Local</a><a href="online/">Online</a></nav>
     </header>
     <main class="layout">
       <section id="setup" class="panel">

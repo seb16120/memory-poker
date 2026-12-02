@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a17">
+  <title>Memory Poker Online · Brainy Games Hub</title>
+  <link rel="stylesheet" href="./game.css">
+  <script type="module" src="./game.js"></script>
+</head>
+<body>
+  <header class="shell masthead">
+    <a class="brand" href="https://seb16120.github.io/Brain-Games-Hub/">♠ Brainy Games Hub</a>
+    <nav aria-label="Mode de jeu"><a href="../">Local</a><a href="./" aria-current="page">Online</a></nav>
+  </header>
+  <main class="shell">
+    <div id="lobby">
+      <h1>Memory <em>Poker</em></h1>
+      <p>Un duel de mémoire et de poker sur deux écrans.</p>
+      <div class="columns">
+        <form id="create" class="panel">
+          <h2>Créer un salon</h2>
+          <label>Pseudo<input name="name" maxlength="24" autocomplete="nickname" required></label>
+          <div class="fields">
+            <label>Grille<select name="grid"><option value="16">16 cartes · 4 × 4</option><option value="9">9 cartes · 3 × 3</option></select></label>
+            <label>Format<select name="target"><option value="3">FT3 / BO5</option><option value="5">FT5 / BO9</option><option value="7">FT7 / BO13</option></select></label>
+            <label>Mémorisation<select name="memorySeconds"><option value="60">60 s</option><option value="45">45 s</option><option value="30">30 s</option><option value="20">20 s</option></select></label>
+            <label>Placement<select name="placementSeconds"><option value="0">∞ Illimité</option><option value="60">60 s</option><option value="45">45 s</option><option value="30">30 s</option><option value="20">20 s</option></select></label>
+          </div>
+          <button type="submit">Créer le salon</button>
+        </form>
+        <form id="join" class="panel">
+          <h2>Rejoindre un salon</h2>
+          <label>Pseudo<input name="name" maxlength="24" autocomplete="nickname" required></label>
+          <label>Code du salon<input name="code" maxlength="6" minlength="6" autocomplete="off" spellcheck="false" autocapitalize="characters" required></label>
+          <button type="submit">Rejoindre</button>
+        </form>
+      </div>
+    </div>
+    <section id="room" hidden>
+      <div class="room-top"><span id="room-label"></span><button id="leave" class="secondary" type="button">Quitter le salon</button></div>
+      <div class="players" id="players"></div>
+      <div class="columns playing">
+        <section class="panel controls">
+          <h2 id="phase-title" tabindex="-1"></h2>
+          <p id="phase-description"></p>
+          <p id="disconnect" role="status" hidden></p>
+          <div id="invitations" hidden>
+            <div class="actions">
+              <button id="copy-code" class="secondary" type="button">Copier le code</button>
+              <button id="copy-link" class="secondary" type="button">Copier le lien</button>
+              <button id="show-qr" class="secondary" type="button" aria-expanded="false">QR code</button>
+              <button id="share" class="secondary" type="button" hidden>Partager</button>
+            </div>
+            <input id="invite-link" aria-label="Lien d’invitation" readonly hidden>
+            <div id="qr" hidden></div>
+          </div>
+          <button id="ready" type="button" hidden>Je suis prêt</button>
+          <button id="confirm" type="button" hidden>Valider mes jetons</button>
+          <div id="hands" hidden></div>
+          <button id="another" type="button" hidden>Retour au menu Online</button>
+        </section>
+        <section id="table" class="panel table" aria-label="Table de jeu" hidden>
+          <div id="clock" role="timer" aria-label="Temps restant"></div>
+          <div id="common-area" hidden><h3>Cartes communes</h3><div id="common" class="cards"></div></div>
+          <h3 id="grid-label">Grille</h3>
+          <div id="board" class="cards"></div>
+          <p id="legend" hidden>① Joueur 1 · ② Joueur 2 · <span class="gold">★ Meilleure main</span></p>
+        </section>
+      </div>
+    </section>
+    <p id="notice" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,56 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #f5f0e2; background: #101a17; --muted: #b7c3b9; --gold: #f3cb79; --line: #ffffff29; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100dvh; background: radial-gradient(ellipse at 70% 0%, #243a30 0%, #101a17 65%); }
+.shell { width: min(100% - 32px, 1040px); margin-inline: auto; }
+main { padding-bottom: 36px; }
+.masthead, nav, .room-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.masthead { padding-block: 18px; }
+a { color: inherit; }
+.brand { font-weight: 750; text-decoration: none; }
+nav { gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 12px; }
+nav a { padding: 7px 12px; border-radius: 8px; text-decoration: none; font-size: .88rem; font-weight: 700; }
+nav [aria-current] { background: var(--gold); color: #201a0f; }
+h1, h2 { font: 500 2rem/1.1 Georgia, serif; margin: 0; overflow-wrap: anywhere; }
+h1 { font-size: clamp(2.6rem, 7vw, 4.5rem); }
+h1 em, .gold { color: var(--gold); }
+h3 { text-align: center; font-size: .84rem; margin: 9px 0; }
+p { color: var(--muted); line-height: 1.45; }
+.columns, .players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.panel { background: #1b2b23; border: 1px solid var(--line); border-radius: 18px; padding: clamp(14px, 3vw, 24px); }
+.panel label { display: block; font-size: .85rem; margin-top: 12px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; align-items: end; }
+button, input, select { font: inherit; }
+input, select { color: inherit; background: #111d18; border: 1px solid var(--line); border-radius: 8px; width: 100%; padding: 8px; min-height: 42px; margin-top: 4px; font-size: 1rem; }
+button { min-height: 40px; padding: 7px 12px; border: 1px solid transparent; border-radius: 8px; color: #201a0f; background: var(--gold); font-weight: 700; cursor: pointer; }
+button:disabled { opacity: .58; cursor: default; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+form button, .controls > button { margin-top: 12px; }
+button.secondary { background: transparent; border-color: var(--line); color: inherit; }
+.actions { display: flex; flex-wrap: wrap; gap: 7px; }
+#qr { margin-top: 10px; }
+#qr svg { display: block; width: min(100%, 220px); height: auto; }
+.players { margin-block: 12px; align-items: stretch; }
+.player { background: #14251e; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; overflow-wrap: anywhere; }
+.player strong { display: block; }
+.player small { color: var(--muted); }
+.table { background: radial-gradient(ellipse at 50% 40%, #315c46, #203e31 72%, #193229); }
+#clock { color: var(--gold); font-weight: 800; font-variant-numeric: tabular-nums; min-height: 1.5em; text-align: center; }
+.cards { display: grid; grid-template-columns: repeat(var(--side,3), minmax(0, 1fr)); gap: 6px; width: min(100%, 324px); margin-inline: auto; }
+#common { width: min(100%, 218px); }
+.card { display: grid; place-items: center; position: relative; aspect-ratio: 1.13; min-width: 0; padding: 2px; border: 1px solid #d6bd82; border-radius: 8px; color: #173025; background: #fff5df; font: bold clamp(1.02rem, 4vw, 1.8rem) Georgia, serif; }
+.card.back { background: #284638; color: #ede3c4; }
+.card.red { color: #981530; }
+.card[aria-pressed=true], .card.best { outline: 2px solid var(--gold); outline-offset: -2px; }
+.card .markers { position: absolute; bottom: 1px; right: 3px; font: 700 clamp(.65rem, 2.8vw, .95rem) system-ui, sans-serif; color: #173025; }
+.card.back .markers { color: var(--gold); }
+#legend, #notice { font-size: .85rem; }
+#legend { text-align: center; margin-bottom: 0; color: #f5f0e2; }
+#disconnect { color: #ffcd91; }
+#hands { font-size: .92rem; }
+#hands p { margin: 8px 0; }
+@media (max-width: 690px) {
+  .columns { grid-template-columns: 1fr; }
+  .playing:has(#confirm:not([hidden])) > .table { order: -1; }
+  .card { aspect-ratio: 1.25; }
+}
