@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a17">
   <title>Memory Poker Online · Brainy Games Hub</title>
-  <link rel="stylesheet" href="./game.css">
-  <script type="module" src="./game.js"></script>
+  <link rel="stylesheet" href="./game.css?v=1.1.1">
+  <script type="module" src="./game.js?v=1.1.1"></script>
 </head>
 <body>
   <header class="shell masthead">
@@ -14,6 +14,7 @@
     <nav aria-label="Mode de jeu"><a href="../">Local</a><a href="./" aria-current="page">Online</a></nav>
   </header>
   <main class="shell">
+    <p id="connection-status" class="connection-status" role="status" hidden></p>
     <div id="lobby">
       <h1>Memory <em>Poker</em></h1>
       <p>Un duel de mémoire et de poker sur deux écrans.</p>
@@ -93,6 +94,16 @@
       </div>
     </section>
     <p id="notice" role="status" aria-live="polite"></p>
+    <dialog id="leave-confirmation" aria-labelledby="leave-confirmation-title">
+      <form method="dialog">
+        <h2 id="leave-confirmation-title">Abandonner le match ?</h2>
+        <p>Ton adversaire remportera le match.</p>
+        <div class="actions">
+          <button type="submit" class="secondary" value="cancel" autofocus>Annuler</button>
+          <button type="submit" id="confirm-leave" value="abandon">Confirmer l’abandon</button>
+        </div>
+      </form>
+    </dialog>
   </main>
 </body>
 </html>

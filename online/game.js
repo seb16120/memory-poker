@@ -18,6 +18,9 @@ let picks = [];
 let draftsPending = 0;
 let queue = Promise.resolve();
 let polling = false;
+let reconnecting = false;
+let connectionMessageTimer;
+let roomToResume = null;
 let confirming = false;
 let requestingRematch = false;
 let lastFinishedPoll = 0;
@@ -45,15 +48,23 @@ class ApiError extends Error {
   }
 }
 
+class ConnectionError extends Error {}
+
 async function request(path, body, token) {
   const headers = { apikey: publishableKey, 'Content-Type': 'application/json' };
   if (token) headers.Authorization = 'Bearer ' + token;
-  const response = await fetch(endpoint + path, {
-    method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(8000)
-  });
-  const result = await response.json();
-  if (!response.ok) throw new ApiError(response.status, result);
-  return result;
+  try {
+    const response = await fetch(endpoint + path, {
+      method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(8000)
+    });
+    if ([502, 503, 504].includes(response.status)) throw new ConnectionError('Connexion interrompue.');
+    const result = await response.json();
+    if (!response.ok) throw new ApiError(response.status, result);
+    return result;
+  } catch (error) {
+    if (error instanceof ApiError || error instanceof ConnectionError) throw error;
+    throw new ConnectionError('Connexion interrompue.', { cause: error });
+  }
 }
 
 async function guest() {
@@ -97,6 +108,24 @@ function friendly(error) {
   return known[error.message] ?? known[error.code] ?? (
     error instanceof ApiError ? error.message : 'Connexion interrompue. Vérifie ton réseau puis réessaie.'
   );
+}
+
+function showConnection(message) {
+  clearTimeout(connectionMessageTimer);
+  label('connection-status', message);
+  show('connection-status', message !== '');
+}
+
+function connectionInterrupted() {
+  if (reconnecting) return;
+  reconnecting = true;
+  showConnection('Connexion interrompue · reconnexion…');
+  render();
+}
+
+function handleRoomError(error) {
+  if (error instanceof ConnectionError) connectionInterrupted();
+  else label('notice', friendly(error));
 }
 
 function playerLines() {
@@ -146,8 +175,8 @@ function cardNode(card, slot, interactive, markers, hasBest) {
 function renderTable(phase, locked) {
   const result = state.result;
   const reveal = result?.best != null;
-  const interactive = phase === 'pick' && !locked;
-  const key = JSON.stringify([phase, locked, state.grid, state.roundVersion, state.board, state.common, picks, result]);
+  const interactive = phase === 'pick' && !locked && !reconnecting;
+  const key = JSON.stringify([phase, interactive, state.grid, state.roundVersion, state.board, state.common, picks, result]);
   if (key === boardKey) return;
   boardKey = key;
   const focusSlot = document.activeElement?.dataset.slot;
@@ -218,10 +247,15 @@ function renderMatchEnd() {
   const own = state.seat - 1;
   const accepted = Boolean(state.rematch?.[own]);
   const invited = Boolean(state.rematch?.[1 - own]);
-  $('rematch').disabled = accepted || requestingRematch;
+  $('rematch').disabled = accepted || requestingRematch || reconnecting;
+  $('another').disabled = reconnecting;
   label('rematch', accepted ? 'Revanche acceptée' : 'Revanche');
-  show('rematch-status', accepted || invited);
-  label('rematch-status', accepted ? 'En attente de l’autre joueur.' : 'Ton adversaire propose une revanche.');
+  show('rematch-status', state.rematchClosed || accepted || invited);
+  if (state.rematchClosed) {
+    label('rematch-status', 'L’autre joueur a quitté le salon. La revanche est annulée.');
+  } else {
+    label('rematch-status', accepted ? 'En attente de l’autre joueur.' : 'Ton adversaire propose une revanche.');
+  }
 }
 
 function serverTime() { return performance.now() + offset; }
@@ -241,7 +275,9 @@ function render() {
   if (phase === 'pick' && remaining <= 0) phase = 'resolving';
 
   const locked = state.locks[own] || confirming;
-  const winnerName = state.names[(state.winner ?? state.result?.winner) - 1];
+  const winnerSeat = state.winner ?? state.result?.winner;
+  const winnerName = state.names[winnerSeat - 1];
+  const forfeitingName = state.names[2 - winnerSeat] ?? 'Un joueur';
   const title = {
     lobby: 'Salon privé', preparing: 'Préparez-vous', memory: 'Mémorisez les cartes', transition: 'Cartes retournées',
     pick: locked ? 'Jetons validés' : 'Place tes jetons', resolving: 'Temps écoulé',
@@ -254,8 +290,8 @@ function render() {
     tie: 'Mains et temps égaux. La manche est rejouée.',
     incomplete: 'Le temps est écoulé pour le joueur dont la main est incomplète.',
     both_incomplete: 'Deux mains incomplètes. La manche est rejouée.',
-    disconnect: 'L’adversaire ne s’est pas reconnecté à temps.',
-    left: 'L’adversaire a abandonné le match.',
+    disconnect: forfeitingName + ' ne s’est pas reconnecté à temps.',
+    left: forfeitingName + ' a abandonné le match.',
     closed: 'L’hôte a fermé le salon.'
   };
   const description = {
@@ -274,19 +310,26 @@ function render() {
   show('invitations', phase === 'lobby');
   if (phase === 'lobby') renderLobbySettings();
   show('ready', phase === 'lobby' || phase === 'reveal');
-  $('ready').disabled = Boolean(state.ready[own]);
+  $('ready').disabled = Boolean(state.ready[own]) || reconnecting;
   label('ready', phase === 'reveal' ? 'Prêt pour la suite' : 'Je suis prêt');
   show('confirm', phase === 'pick' && !state.locks[own]);
-  $('confirm').disabled = picks.length !== 2 || locked;
+  $('confirm').disabled = picks.length !== 2 || locked || reconnecting;
   show('leave', phase !== 'finished');
+  $('leave').disabled = reconnecting;
+  $('confirm-leave').disabled = reconnecting;
   label('leave', gameStarted.has(state.phase) ? 'Abandonner le match' : 'Quitter le salon');
   label('clock', phase === 'preparing' ? secondsLeft(msUntil(state.startsAt, now))
     : phase === 'memory' || (phase === 'pick' && !locked) ? (Number.isFinite(remaining) ? secondsLeft(remaining) : '∞ Illimité') : '');
   const missing = state.opponentMissingSince && gameStarted.has(state.phase);
   const reconnectUntil = Date.parse(state.opponentMissingSince) + 60000;
   show('disconnect', Boolean(missing));
-  if (missing) label('disconnect', 'Adversaire déconnecté' + (state.placementSeconds === 0
-    ? ' · délai de retour ' + secondsLeft(reconnectUntil - now) : ' · le chronomètre continue.'));
+  if (missing) {
+    const timerRunning = ['memory', 'pick'].includes(state.phase) && !['preparing', 'transition', 'resolving'].includes(phase);
+    let detail = '';
+    if (state.placementSeconds === 0) detail = ' · délai de retour ' + secondsLeft(reconnectUntil - now);
+    else if (timerRunning) detail = ' · le chronomètre continue';
+    label('disconnect', 'Adversaire déconnecté' + detail + '.');
+  }
   playerLines();
   renderTable(phase, locked);
   resultDetails();
@@ -295,6 +338,8 @@ function render() {
 
 function accept(next) {
   const previous = state;
+  const recovered = reconnecting;
+  reconnecting = false;
   state = next;
   offset = Date.parse(next.serverNow) - performance.now();
   if (previous?.id !== next.id || previous.roundVersion !== next.roundVersion) {
@@ -303,9 +348,10 @@ function accept(next) {
     show('qr', false);
     show('invite-link', false);
     $('show-qr').setAttribute('aria-expanded', 'false');
-  } else if (draftsPending === 0 || state.locks[state.seat - 1]) {
+  } else if (recovered || draftsPending === 0 || state.locks[state.seat - 1]) {
     picks = [...next.ownPicks];
   }
+  roomToResume = next.id;
   localStorage.setItem(roomKey, next.id);
   const url = new URL(location.href);
   if (url.searchParams.has('room')) {
@@ -315,12 +361,19 @@ function accept(next) {
   show('room', true);
   show('lobby', false);
   show('share', typeof navigator.share === 'function');
+  if (recovered) {
+    showConnection('Connexion rétablie.');
+    connectionMessageTimer = setTimeout(() => showConnection(''), 3500);
+  }
   render();
 }
 
 function resetRoom() {
   localStorage.removeItem(roomKey);
   state = null;
+  roomToResume = null;
+  reconnecting = false;
+  showConnection('');
   picks = [];
   boardKey = playersKey = handsKey = '';
   label('notice', '');
@@ -331,38 +384,42 @@ function resetRoom() {
 function change(action, data = {}) {
   const id = state?.id;
   return enqueue(async () => {
-    if (!id || id !== state?.id) return;
+    if (!id || id !== state?.id || reconnecting) return;
     accept(await rpc(action, { id, ...data }));
     label('notice', '');
-  }).catch(error => label('notice', friendly(error)));
+  }).catch(handleRoomError);
 }
 
-async function poll(initialId = null) {
-  if (polling || (!state && !initialId)) return;
-  if (state?.phase === 'finished') {
+async function poll() {
+  const id = state?.id ?? roomToResume;
+  if (polling || !id) return;
+  if (navigator.onLine === false) {
+    connectionInterrupted();
+    return;
+  }
+  if (state?.phase === 'finished' && !reconnecting) {
     if (state.winner == null || state.matchVersion == null || state.rematchClosed) return;
     const now = performance.now();
     if (now - lastFinishedPoll < 2500) return;
     lastFinishedPoll = now;
   }
-  const id = state?.id ?? initialId;
   polling = true;
   try {
     await enqueue(async () => {
-      if ((!initialId && !state) || (state && state.id !== id)) return;
+      if ((state?.id ?? roomToResume) !== id) return;
       accept(await rpc('state', { id }));
       label('notice', '');
     });
   } catch (error) {
     if (error.message === 'ROOM_NOT_FOUND' || error.message === 'NOT_MEMBER') resetRoom();
-    label('notice', friendly(error));
+    handleRoomError(error);
   } finally { polling = false; }
 }
 
 const invited = new URLSearchParams(location.search).get('room');
 if (invited) $('join').elements.code.value = invited.toUpperCase().slice(0, 6);
-const storedRoom = localStorage.getItem(roomKey);
-if (storedRoom && !invited) void poll(storedRoom);
+roomToResume = invited ? null : localStorage.getItem(roomKey);
+if (roomToResume) void poll();
 for (const name of ['create', 'join']) {
   $(name).addEventListener('submit', event => {
     event.preventDefault();
@@ -381,7 +438,7 @@ for (const name of ['create', 'join']) {
 
 $('ready').addEventListener('click', () => void change('ready', { round: state.roundVersion }));
 $('rematch').addEventListener('click', () => {
-  if (state?.phase !== 'finished' || requestingRematch || state.rematchClosed || state.rematch?.[state.seat - 1]) return;
+  if (state?.phase !== 'finished' || reconnecting || requestingRematch || state.rematchClosed || state.rematch?.[state.seat - 1]) return;
   requestingRematch = true;
   render();
   change('rematch', { match: state.matchVersion }).finally(() => {
@@ -391,7 +448,7 @@ $('rematch').addEventListener('click', () => {
 });
 $('board').addEventListener('click', event => {
   const card = event.target.closest('button[data-slot]');
-  if (!card || state?.phase !== 'pick' || confirming || state.locks[state.seat - 1]
+  if (!card || state?.phase !== 'pick' || reconnecting || confirming || state.locks[state.seat - 1]
     || msUntil(state.placementUntil, serverTime()) <= 0) return;
   const slot = Number(card.dataset.slot);
   if (picks.includes(slot)) picks = picks.filter(position => position !== slot);
@@ -407,7 +464,7 @@ $('board').addEventListener('click', event => {
   });
 });
 $('confirm').addEventListener('click', () => {
-  if (picks.length !== 2 || confirming || state?.phase !== 'pick'
+  if (picks.length !== 2 || reconnecting || confirming || state?.phase !== 'pick'
     || msUntil(state.placementUntil, serverTime()) <= 0) return;
   confirming = true;
   render();
@@ -416,18 +473,35 @@ $('confirm').addEventListener('click', () => {
     render();
   });
 });
+function leaveRoom(playing) {
+  if (!state || reconnecting) return;
+  const { id, matchVersion } = state;
+  enqueue(async () => {
+    const next = await rpc('leave', { id, match: matchVersion });
+    if (playing) accept(next);
+    else resetRoom();
+  }).catch(handleRoomError);
+}
+const leaveDialog = $('leave-confirmation');
 $('leave').addEventListener('click', () => {
-  if (!state || (gameStarted.has(state.phase) && !window.confirm('Abandonner le match ?'))) return;
-  const id = state.id;
-  enqueue(async () => { await rpc('leave', { id }); resetRoom(); }).catch(error => label('notice', friendly(error)));
+  if (!state || reconnecting) return;
+  if (gameStarted.has(state.phase)) {
+    leaveDialog.returnValue = '';
+    leaveDialog.showModal();
+  } else {
+    leaveRoom(false);
+  }
+});
+leaveDialog.addEventListener('close', () => {
+  if (leaveDialog.returnValue === 'abandon' && gameStarted.has(state?.phase)) leaveRoom(true);
 });
 $('another').addEventListener('click', () => {
-  if (!state) return;
+  if (!state || reconnecting) return;
   const { id, matchVersion } = state;
   enqueue(async () => {
     await rpc('leave', { id, match: matchVersion });
     resetRoom();
-  }).catch(error => label('notice', friendly(error)));
+  }).catch(handleRoomError);
 });
 
 function inviteLink() {
@@ -469,3 +543,5 @@ $('share').addEventListener('click', async () => {
 setInterval(() => void poll(), 900);
 setInterval(render, 150);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void poll(); });
+window.addEventListener('offline', () => { if (state || roomToResume) connectionInterrupted(); });
+window.addEventListener('online', () => void poll());
