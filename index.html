@@ -25,7 +25,7 @@
       background: radial-gradient(ellipse at 70% 0%, #243a30 0%, #101a17 56%);
       min-height: 100svh;
     }
-    button, input { font: inherit; }
+    button, input, select { font: inherit; }
     button { cursor: pointer; }
     button:disabled { cursor: default; opacity: .46; }
     :focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
@@ -57,9 +57,9 @@
     h3 { font-size: 1rem; }
     p { color: var(--muted); }
     form, .phase > * + * { margin-top: 16px; }
-    .names { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .names label, legend { color: var(--muted); font-size: .8rem; font-weight: 700; }
-    .names input { width: 100%; color: var(--ink); background: #121b17; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; margin-top: 4px; }
+    .fields { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+    .fields label, legend { color: var(--muted); font-size: .8rem; font-weight: 700; }
+    .fields input, .fields select { width: 100%; min-height: 44px; color: var(--ink); background: #121b17; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; margin-top: 4px; font-size: 1rem; }
     fieldset { border: 0; padding: 0; margin: 15px 0; }
     legend { margin-bottom: 5px; }
     .formats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -85,6 +85,8 @@
     .system { color: var(--gold); }
     progress { width: 100%; height: 9px; accent-color: var(--gold); }
     .clock { font: 700 2.45rem/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--gold); }
+    .placement-timer { display: flex; justify-content: center; align-items: baseline; gap: 8px; color: var(--ink); font-size: .85rem; }
+    .placement-timer .clock { font-size: 1.3rem; }
     .common, .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2vw, 12px); justify-self: center; width: min(100%, 326px); }
     .board[data-side="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 400px); }
     .table-label { text-align: center; color: #e6eddf; font-size: .8rem; font-weight: 750; }
@@ -156,9 +158,9 @@
     <main class="layout">
       <section id="setup" class="panel">
         <h1>Memory <em>Poker</em></h1>
-        <p>Mémorisez 9 ou 16 cartes en 60 secondes. Choisissez-en 2 pour former la meilleure main avec les 3 cartes communes. À main égale, le plus rapide gagne.</p>
+        <p>Mémorisez 9 ou 16 cartes. Choisissez-en 2 pour former la meilleure main avec les 3 cartes communes. À main égale, le plus rapide gagne.</p>
         <form id="setup-form">
-          <div class="names">
+          <div class="fields">
             <label>Joueur 1 <input id="name-1" maxlength="24" placeholder="Joueur 1" autocomplete="off"></label>
             <label>Joueur 2 <input id="name-2" maxlength="24" placeholder="Joueur 2" autocomplete="off"></label>
           </div>
@@ -175,6 +177,28 @@
               <label><input type="radio" name="format" value="3" checked><span>FT3 / BO5</span></label>
               <label><input type="radio" name="format" value="5"><span>FT5 / BO9</span></label>
               <label><input type="radio" name="format" value="7"><span>FT7 / BO13</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Chronomètres</legend>
+            <div class="fields">
+              <label>Mémorisation
+                <select name="memory-seconds">
+                  <option value="60" selected>60 s</option>
+                  <option value="45">45 s</option>
+                  <option value="30">30 s</option>
+                  <option value="20">20 s</option>
+                </select>
+              </label>
+              <label>Placement des jetons
+                <select name="placement-seconds">
+                  <option value="0" selected>∞ Illimité</option>
+                  <option value="60">60 s</option>
+                  <option value="45">45 s</option>
+                  <option value="30">30 s</option>
+                  <option value="20">20 s</option>
+                </select>
+              </label>
             </div>
           </fieldset>
           <button type="submit" class="primary">Commencer la mémorisation</button>
@@ -207,6 +231,10 @@
         </div>
       </section>
       <section class="table" aria-label="Table de jeu">
+        <div id="placement-timer" class="placement-timer" hidden>
+          <span>Temps de placement</span>
+          <strong id="placement-clock" class="clock" role="timer" aria-label="Temps de placement restant"></strong>
+        </div>
         <div id="table-handoff" class="handoff" hidden><strong aria-hidden="true">♠</strong><span>Cartes masquées</span></div>
         <section id="common-area" hidden aria-labelledby="common-label">
           <h3 id="common-label" class="table-label">Cartes communes</h3>
@@ -226,7 +254,6 @@
     const suits = [['♠', 'pique'], ['♥', 'cœur'], ['♦', 'carreau'], ['♣', 'trèfle']];
     const handNames = ['Carte haute', 'Paire', 'Deux paires', 'Brelan', 'Quinte', 'Couleur', 'Full', 'Carré', 'Quinte flush', 'Quinte flush royale'];
     const deck = suits.flatMap(([symbol, suit]) => ranks.map((mark, index) => ({ symbol, suit, mark, rank: index + 2 })));
-    const memorySeconds = 60;
 
     function deal(cardCount) {
       const shuffled = deck.slice();
@@ -296,10 +323,31 @@
     const selectedGridSide = () => Number($('setup-form').elements.grid.value);
     const seconds = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
     const timeLabel = ms => `${seconds.format(ms / 1000)} s`;
+    const remainingLabel = ms => `${Math.ceil(ms / 1000)} s`;
     const phases = ['memory', 'handoff', 'pick', 'result'];
     let match = null;
     let phase = 'setup';
-    let memoryTicker;
+    let countdown = null;
+
+    function stopCountdown() {
+      if (!countdown) return;
+      clearInterval(countdown.interval);
+      countdown = null;
+    }
+
+    function startCountdown(deadline, paint, expire) {
+      stopCountdown();
+      function update() {
+        const remaining = Math.max(0, deadline - performance.now());
+        paint(remaining);
+        if (remaining === 0) {
+          stopCountdown();
+          expire();
+        }
+      }
+      countdown = { update, interval: setInterval(update, 100) };
+      update();
+    }
 
     function element(tag, text, className) {
       const node = document.createElement(tag);
@@ -357,6 +405,7 @@
       const handoff = phase === 'handoff';
       const selectable = phase === 'pick';
       const showCommon = selectable || phase === 'result';
+      $('placement-timer').hidden = !selectable || match.placementSeconds === 0;
       $('table-handoff').hidden = !handoff;
       $('common-area').hidden = !showCommon;
       $('board-area').hidden = handoff;
@@ -408,25 +457,22 @@
       if (!replay) match.number++;
       match.round = { ...deal(match.side * match.side), turn: 0, selected: [], plays: [] };
       renderScore();
-      const deadline = performance.now() + memorySeconds * 1000;
       enter('memory');
-      function updateCountdown() {
-        const remaining = Math.max(0, deadline - performance.now());
-        $('memory-clock').textContent = `${Math.ceil(remaining / 1000)} s`;
+      $('memory-progress').max = match.memorySeconds;
+      startCountdown(performance.now() + match.memorySeconds * 1000, remaining => {
+        $('memory-clock').textContent = remainingLabel(remaining);
         $('memory-progress').value = remaining / 1000;
-        if (remaining === 0) {
-          clearInterval(memoryTicker);
-          showHandoff();
-        }
-      }
-      memoryTicker = setInterval(updateCountdown, 100);
-      updateCountdown();
+      }, showHandoff);
     }
 
     function showHandoff() {
       const index = match.round.turn;
       $('handoff-title').textContent = `Au tour de ${match.players[index].name}`;
-      $('handoff-copy').textContent = `Passez l’écran à J${index + 1}. L’autre joueur détourne le regard. Le chronomètre démarre à l’ouverture du tour.`;
+      const passScreen = `Passez l’écran à J${index + 1}. L’autre joueur détourne le regard.`;
+      const timerRule = match.placementSeconds
+        ? `Tu as ${match.placementSeconds} s à partir de l’ouverture du tour. À la fin du temps, deux jetons sont validés automatiquement. Si un seul joueur a posé deux jetons, il gagne la manche.`
+        : 'Le chronomètre démarre à l’ouverture du tour.';
+      $('handoff-copy').textContent = `${passScreen} ${timerRule}`;
       enter('handoff');
       $('open-turn').scrollIntoView({ block: 'nearest' });
     }
@@ -443,7 +489,7 @@
     }
 
     function togglePosition(position) {
-      if (phase !== 'pick') return;
+      if (activeTurnElapsed() === null) return;
       const round = match.round;
       if (round.selected.includes(position)) {
         round.selected = round.selected.filter(index => index !== position);
@@ -456,16 +502,31 @@
 
     function renderResultCard(title, hand, details, className) {
       const item = element('div', '', 'result');
-      const cards = hand.cards.map(card => `${card.mark}${card.symbol}`).join(' · ');
-      item.append(element('strong', title, className), element('div', `${handNames[hand.rank[0]]} · ${cards}`), element('small', details));
+      let handLabel = 'Main incomplète';
+      if (hand) {
+        const cards = hand.cards.map(card => `${card.mark}${card.symbol}`).join(' · ');
+        handLabel = `${handNames[hand.rank[0]]} · ${cards}`;
+      }
+      item.append(element('strong', title, className), element('div', handLabel), element('small', details));
       return item;
+    }
+
+    function resultReason(first, second, winner, rankDifference) {
+      if (!first.hand && !second.hand) return 'Les deux mains sont incomplètes à la fin du temps. La manche est rejouée.';
+      if (!first.hand || !second.hand) return 'Le temps est écoulé pour le joueur dont la main est incomplète.';
+      if (rankDifference) return 'La meilleure main de poker l’emporte.';
+      if (winner) return 'Mains égales. La validation la plus rapide départage la manche.';
+      return 'Mains et temps égaux à la milliseconde. La manche est rejouée.';
     }
 
     function showResult() {
       const { round, players } = match;
       const [first, second] = round.plays;
-      const rankDifference = compare(first.rank, second.rank);
-      const difference = rankDifference || Math.sign(second.ms - first.ms);
+      const bothValid = first.hand !== null && second.hand !== null;
+      const rankDifference = bothValid ? compare(first.hand.rank, second.hand.rank) : 0;
+      const difference = bothValid
+        ? rankDifference || Math.sign(second.ms - first.ms)
+        : Number(first.hand !== null) - Number(second.hand !== null);
       const winner = difference ? players[difference > 0 ? 0 : 1] : null;
       if (winner) winner.score++;
       round.replay = !winner;
@@ -473,12 +534,17 @@
       round.best = findBest(round);
       const finished = winner?.score === match.target;
       $('result-title').textContent = winner ? `${winner.name} gagne ${finished ? 'le match' : 'la manche'}` : 'Manche nulle';
-      $('result-reason').textContent = rankDifference ? 'La meilleure main de poker l’emporte.' : winner ? 'Mains égales. La validation la plus rapide départage la manche.' : 'Mains et temps égaux à la milliseconde. La manche est rejouée.';
+      $('result-reason').textContent = resultReason(first, second, winner, rankDifference);
       const results = round.plays.map((play, index) => {
         const player = players[index];
-        const average = Math.round(player.times.reduce((sum, ms) => sum + ms, 0) / player.times.length);
-        const details = finished ? `${timeLabel(play.ms)} · Moyenne du match ${timeLabel(average)}` : timeLabel(play.ms);
-        return renderResultCard(markerLabel(`p${index + 1}`), play, details, `p${index + 1}`);
+        const details = [timeLabel(play.ms)];
+        if (!play.hand) details.push(`Temps écoulé · ${play.positions.length} / 2 jetons`);
+        else if (play.timedOut) details.push('Validation automatique');
+        if (finished && player.times.length > 0) {
+          const average = Math.round(player.times.reduce((sum, ms) => sum + ms, 0) / player.times.length);
+          details.push(`Moyenne des validations du match ${timeLabel(average)}`);
+        }
+        return renderResultCard(markerLabel(`p${index + 1}`), play.hand, details.join(' · '), `p${index + 1}`);
       });
       const bestDetails = round.best.equivalent > 1 ? `${round.best.equivalent} choix de deux cartes à égalité pour cette main.` : 'Un seul choix de deux cartes donne cette main.';
       results.push(renderResultCard('Meilleure main possible', round.best, bestDetails, 'system'));
@@ -489,16 +555,51 @@
       $('result-title').scrollIntoView({ block: 'nearest' });
     }
 
+    function finishTurn(elapsed, timedOut = false) {
+      stopCountdown();
+      const { round, players } = match;
+      const positions = round.selected.slice();
+      const hand = positions.length === 2 ? makeHand(round, positions) : null;
+      const ms = Math.round(elapsed);
+      round.plays.push({ positions, hand, ms, timedOut });
+      if (hand) players[round.turn].times.push(ms);
+      round.selected = [];
+      if (round.turn === 1) {
+        showResult();
+      } else {
+        round.turn++;
+        showHandoff();
+      }
+    }
+
+    function activeTurnElapsed() {
+      if (phase !== 'pick') return null;
+      const elapsed = performance.now() - match.round.started;
+      const limit = match.placementSeconds * 1000;
+      if (limit > 0 && elapsed >= limit) {
+        finishTurn(limit, true);
+        return null;
+      }
+      return elapsed;
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) countdown?.update();
+    });
+
     $('setup-form').addEventListener('change', event => {
       if (event.target.name === 'grid') renderTable();
     });
 
     $('setup-form').addEventListener('submit', event => {
       event.preventDefault();
-      const target = Number(new FormData(event.currentTarget).get('format'));
+      const data = new FormData(event.currentTarget);
+      const target = Number(data.get('format'));
       const side = selectedGridSide();
       const players = [1, 2].map(number => ({ name: $(`name-${number}`).value.trim() || `Joueur ${number}`, score: 0, times: [] }));
-      match = { target, side, number: 0, players };
+      const memorySeconds = Number(data.get('memory-seconds'));
+      const placementSeconds = Number(data.get('placement-seconds'));
+      match = { target, side, number: 0, players, memorySeconds, placementSeconds };
       newRound();
     });
 
@@ -508,23 +609,21 @@
       $('pick-title').textContent = `${players[round.turn].name} · Place tes jetons`;
       enter('pick');
       updateSelection();
-      $('common-label').scrollIntoView({ block: 'nearest' });
       round.started = performance.now();
+      const limit = match.placementSeconds * 1000;
+      if (limit > 0) {
+        $('placement-timer').scrollIntoView({ block: 'nearest' });
+        startCountdown(round.started + limit, remaining => {
+          $('placement-clock').textContent = remainingLabel(remaining);
+        }, () => finishTurn(limit, true));
+      } else {
+        $('common-label').scrollIntoView({ block: 'nearest' });
+      }
     });
 
     $('confirm-pick').addEventListener('click', () => {
-      if (phase !== 'pick' || match.round.selected.length !== 2) return;
-      const { round, players } = match;
-      const ms = Math.round(performance.now() - round.started);
-      round.plays.push({ ...makeHand(round, round.selected.slice()), ms });
-      players[round.turn].times.push(ms);
-      round.selected = [];
-      if (round.turn === 1) {
-        showResult();
-      } else {
-        round.turn++;
-        showHandoff();
-      }
+      const elapsed = activeTurnElapsed();
+      if (elapsed !== null && match.round.selected.length === 2) finishTurn(elapsed);
     });
 
     $('next-round').addEventListener('click', () => {
