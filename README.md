@@ -1,12 +1,12 @@
 # Memory Poker
 
-A two-player memory duel for Brainy Games Hub. Choose a 3 × 3 grid (9 cards) or a 4 × 4 grid (16 cards). Pick two hidden cards to build your best poker hand with three community cards. For equal hands, the faster player wins the round. Play on a shared desktop or smartphone screen.
+A two-player memory duel for Brainy Games Hub. Choose a 3 × 3 grid (9 cards) or a 4 × 4 grid (16 cards). Pick two hidden cards to build your best poker hand with three community cards. For equal hands, the faster player wins the round.
 
-Each match has two independent timer settings.
+- **Local** — Play in turns on one screen.
+- **Online (V0.8)** — Enter a nickname, invite a second player by room code, link or QR code, then play simultaneously on two screens. The operating system's share menu is available in browsers that support it.
 
-- Memorization: 60, 45, 30, or 20 seconds. The default is 60 seconds.
-- Chip placement: 60, 45, 30, or 20 seconds, or unlimited. The default is unlimited.
+Memorization lasts 60, 45, 30 or 20 seconds. Placement offers those same limits and an unlimited option. A complete hand is confirmed automatically at the deadline. If both hands are incomplete, replay the round. In an unlimited online match, a detected disconnect gives the player 60 seconds to return before the connected opponent wins.
 
-When a placement timer runs out, two placed chips are confirmed automatically. A complete hand beats an incomplete one. If both hands are incomplete, replay the round.
+The online page at `online/` uses anonymous Supabase sessions, the shared Brainy Games Hub project and the `memory_poker_online` RPC. The server decides phase transitions and scores. The RPC keeps unrevealed choices private. Online clients refresh the room periodically.
 
 [Play Memory Poker](https://seb16120.github.io/memory-poker/)
